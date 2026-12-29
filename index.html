@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Phản ứng phân hạch hạt nhân AR</title>
+<meta name="description" content="Mô phỏng thực tế ảo tăng cường (AR) phản ứng phân hạch uranium-235: xem một hạt nhân vỡ ra và phản ứng dây chuyền của hàng trăm hạt nhân.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Phản ứng phân hạch</h1>
+    <nav aria-label="Chọn mô phỏng"><button data-m="one">Một hạt nhân</button><button data-m="many">Dây chuyền</button></nav>
+    <button id="arBtn">Xem AR</button>
+  </header>
+  <main id="view">
+    <video id="cam" playsinline muted></video>
+    <canvas id="gl" aria-label="Mô hình 3D. Kéo để xoay, chụm hai ngón hoặc lăn chuột để phóng to."></canvas>
+    <div id="labels" aria-hidden="true"></div>
+    <div id="top">
+      <p id="hint" role="status" hidden></p>
+      <div id="eq" class="one"></div>
+      <p id="cap" class="one"></p>
+      <div id="live" class="many"></div>
+    </div>
+    <div id="bar">
+      <div class="tool one grow"><label for="time">Tiến trình</label><input id="time" type="range" min="0" max="1" step="0.001" value="0"></div>
+      <div class="tool seg many" id="presets" role="group" aria-label="Thí nghiệm"><button data-p="small">Khối nhỏ</button><button data-p="big">Khối lớn</button><button data-p="reactor">Lò phản ứng</button></div>
+      <div class="tool many grow"><label for="rod">Thanh điều khiển</label><input id="rod" type="range" min="0" max="1" step="0.01" value="0"><output id="rodV"></output></div>
+      <div class="row">
+        <button id="fire" class="main">Bắn neutron</button>
+        <button id="play">Tạm dừng</button>
+        <button id="slow" aria-pressed="false">Chậm ¼</button>
+        <button id="names" class="one" aria-pressed="true">Nhãn</button>
+        <button id="home">Góc đầu</button>
+        <button id="panelBtn" hidden aria-expanded="false">Bài học</button>
+      </div>
+    </div>
+  </main>
+  <aside id="panel">
+    <section class="one">
+      <h2>Một hạt nhân uranium vỡ ra</h2>
+      <p>Một neutron chậm bị hạt nhân uranium-235 bắt giữ. Hạt nhân kéo dài, thắt lại rồi vỡ thành hai mảnh, kèm vài neutron mới và năng lượng lớn.</p>
+      <ol id="steps"></ol>
+      <h2>Chọn cặp mảnh vỡ</h2>
+      <p class="note">Mỗi lần phân hạch có thể cho cặp mảnh khác nhau. Đây là bốn trong hàng trăm khả năng.</p>
+      <div id="chs" role="group" aria-label="Cặp mảnh vỡ"></div>
+      <h2>Kiểm tra định luật bảo toàn</h2>
+      <table id="cons"></table>
+      <h2>Năng lượng từ độ hụt khối</h2>
+      <dl id="mass"></dl>
+      <p class="note">Đây là năng lượng tỏa ra ngay. Sau đó hai mảnh vỡ còn phóng xạ β, nâng tổng năng lượng lên khoảng 200 MeV.</p>
+      <h2>Khoảng 200 MeV đó ở đâu?</h2>
+      <div id="share"></div>
+      <p class="note">Giá trị trung bình cho uranium-235, làm tròn. Phần lớn là động năng của hai mảnh vỡ, do lực đẩy tĩnh điện giữa chúng. Một phân tử methane cháy chỉ tỏa khoảng 9 eV, ít hơn cỡ 20 triệu lần.</p>
+    </section>
+    <section class="many">
+      <h2 id="mT"></h2><p id="mD"></p>
+      <h2>Số liệu đang đo</h2>
+      <canvas id="plot" role="img" aria-label="Biểu đồ diễn biến phản ứng dây chuyền"></canvas>
+      <dl id="nums"></dl>
+      <p class="note">Hệ số nhân neutron k là số neutron sinh ra chia cho số neutron mất đi trong vài giây gần nhất. k nhỏ hơn 1 thì phản ứng tắt dần, bằng 1 thì ổn định, lớn hơn 1 thì tăng nhanh.</p>
+      <h2>Tự làm thí nghiệm</h2>
+      <div class="ctl"><label for="n">Số hạt nhân trong khối</label><output id="nV"></output><input id="n" type="range" min="10" max="300" step="10" value="300"></div>
+      <div class="ctl"><label for="en">Tỉ lệ uranium-235</label><output id="enV"></output><input id="en" type="range" min="0" max="1" step="0.05" value="1"></div>
+      <label class="chk"><input id="refill" type="checkbox"> Luôn có nhiên liệu mới</label>
+      <label class="chk"><input id="auto" type="checkbox"> Tự chỉnh thanh điều khiển</label>
+      <h2>Nhận biết các hạt</h2>
+      <ul id="legend"></ul>
+      <p class="note">Hạt nhân được vẽ rất to và rất gần nhau, thời gian được làm chậm rất nhiều. Trong khối thật, neutron phải đi qua hàng trăm triệu nguyên tử mới va vào một hạt nhân.</p>
+    </section>
+  </aside>
+</div>
+<dialog id="arDlg">
+  <h2>Xem trong không gian thật</h2>
+  <p id="arErr" role="alert"></p>
+  <div id="xrOpt" hidden><button id="goXR" class="main wide">Đặt lên mặt bàn</button><p>Quét điện thoại quanh mặt bàn, chạm để đặt mô hình rồi đi vòng quanh quan sát. Không cần in thẻ.</p></div>
+  <button id="goCam" class="main wide">Camera và thẻ AR</button>
+  <p>Hướng camera vào <a href="the-ar.html" target="_blank" rel="noopener">thẻ AR đã in</a>, mô hình sẽ đứng trên thẻ. Chưa có thẻ, mô hình hiện giữa khung hình và em kéo để xoay.</p>
+  <button id="arClose" class="wide">Đóng</button>
+</dialog>
+<script src="lib/three.min.js"></script>
+<script src="lib/cv.js"></script>
+<script src="lib/aruco.js"></script>
+<script src="physics.js"></script>
+<script src="models.js"></script>
+<script src="ar.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
